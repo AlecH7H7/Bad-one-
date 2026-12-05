@@ -24,21 +24,24 @@ export async function callMe(message) {
   const missing = ['TWILIO_ACCOUNT_SID', 'TWILIO_FROM', 'MY_PHONE'].filter((k) => !process.env[k]);
   if (missing.length) throw new Error(`Missing settings: ${missing.join(', ')}`);
   const sid = process.env.TWILIO_ACCOUNT_SID;
-  // In a Claude cloud session the network proxy injects the real token, so a placeholder is fine there.
-  const token = process.env.TWILIO_AUTH_TOKEN || 'injected-by-proxy';
+  // In a Claude cloud session the network proxy adds the saved login itself,
+  // so only send one when a token is set locally.
+  const token = process.env.TWILIO_AUTH_TOKEN;
 
-  const safe = String(message).replace(/[<>&"']/g, ' ').slice(0, 1000);
-  const twiml =
-    `<Response><Pause length="1"/><Say voice="Polly.Joanna">Hi, this is Claude. ${safe}</Say>` +
-    `<Pause length="1"/><Say voice="Polly.Joanna">Again: ${safe}</Say></Response>`;
+  // Trial accounts can't send custom call instructions, so use Twilio's hosted
+  // "message" helper, which reads each Message[n] aloud.
+  const safe = String(message).replace(/[<>&"']/g, ' ').slice(0, 500);
+  const url =
+    'https://twimlets.com/message?' +
+    new URLSearchParams({ 'Message[0]': `Hi, this is Claude. ${safe}`, 'Message[1]': `Again: ${safe}` });
 
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, {
     method: 'POST',
     headers: {
-      Authorization: 'Basic ' + Buffer.from(`${sid}:${token}`).toString('base64'),
+      ...(token && { Authorization: 'Basic ' + Buffer.from(`${sid}:${token}`).toString('base64') }),
       'Content-Type': 'application/x-www-form-urlencoded',
     },
-    body: new URLSearchParams({ To: process.env.MY_PHONE, From: process.env.TWILIO_FROM, Twiml: twiml }),
+    body: new URLSearchParams({ To: process.env.MY_PHONE, From: process.env.TWILIO_FROM, Url: url }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`Twilio error ${res.status}: ${body.message || JSON.stringify(body)}`);

@@ -19,6 +19,9 @@ node phone-alerts/call.mjs "Your build finished"
 node phone-alerts/crypto-watch.mjs ethereum above 5000
 ```
 
+In a Claude cloud session the Twilio login is a saved network secret, so leave `TWILIO_AUTH_TOKEN`
+out of `.env` and run with `NODE_USE_ENV_PROXY=1` so the request goes through the proxy that adds it.
+
 To watch prices continuously, run `crypto-watch.mjs` on a schedule (for example cron every 15 minutes),
 or ask Claude: "check BTC every hour and call me if it drops below 90k".
 In a Claude session you can also just say "call me and tell me X".
